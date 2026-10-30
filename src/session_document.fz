@@ -610,8 +610,9 @@ module session_document (module page String,
 
     n(top bool) =>
       """
-        <div class='d-flex justify-content-between'>
+        <div class='d-flex justify-content-between$(top ? " nav-heading" : "")'>
           $(top ? "<div class='nav-title'>$(generate_title_bar)</div>" : attractive_next.or_else "")
+          $(top ? "<div class='nav-search-slot'></div>" : "")
           <div class='d-flex justify-content-between w-75 $(top ? "nav-top" : "nav-bot")'>
             <div class='nav-left'>$(template.nav_link pp prev (arrow_link "left")  "aria-label='previous item'")</div>
             <div class='nav-up'>$(up_link pup)</div>
