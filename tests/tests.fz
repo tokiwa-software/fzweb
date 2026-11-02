@@ -18,9 +18,18 @@ tests =>
       l = exp
 
 
-  test_definitions =>
+  test_definitions Sequence (Function bool) =>
+    asset := identifier.new (io.path.of "templates/docs-search/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/search-index.json") nil
     [
-      Test "font/woff2" (mime_types.get_mime_type "woff2")
+      Test "font/woff2" (mime_types.get_mime_type "woff2"),
+      Test true asset.versioned_search,
+      Test true ((identifier.new (io.path.of "templates/docs-search/current.txt") nil).current_search),
+      Test false ((identifier.new (io.path.of "templates/other/current.txt") nil).current_search),
+      Test false ((identifier (io.path.of "templates/docs-search/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/search-index.json") nil (io.path.of "content/private")).versioned_search),
+      Test false ((identifier.new (io.path.of "templates/docs-search/search-index.json") nil).versioned_search),
+      Test false ((identifier.new (io.path.of "templates/docs-search/gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg/search-index.json") nil).versioned_search),
+      Test true ((identifier.new (io.path.of "templates/docs-search/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/search-index.json.gz") nil).versioned_search),
+      Test false ((identifier.new (io.path.of "templates/docs-search/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/unrelated.gz") nil).versioned_search)
     ]
 
 
@@ -31,7 +40,7 @@ tests =>
 
 
   ok, failed := results
-    .reduce (0,0) (r, t)->
+    .reduce (tuple i64 i64) (0,0) (r, t)->
       if t
         (r.0+1, r.1)
       else
