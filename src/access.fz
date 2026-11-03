@@ -56,7 +56,7 @@ module identifier (module file_to_send option io.path,
       dir := names[n-3]
       hash := names[n-2]
       file := names[n-1]
-      (dir = "docs-search" || dir = "docs_git-search") &&
+      dir = "docs-search" &&
         hash.byte_count = 64 &&
         (file = "search-index.json" || file = "search-index.json.gz" || file = "search.js" ||
          file = "search-core.js" || file = "fuzzysort.js" || file = "fuzzysort.LICENSE") &&
@@ -73,7 +73,7 @@ module identifier (module file_to_send option io.path,
     names := file_to_send.or_panic.names
     n := names.count
     !is_html_template && n >= 2 && names[n-1] = "current.txt" &&
-      (names[n-2] = "docs-search" || names[n-2] = "docs_git-search")
+      names[n-2] = "docs-search"
 
 
   # The explicit .json.gz URL always represents gzip-encoded JSON. Browsers
