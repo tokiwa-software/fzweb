@@ -1,0 +1,2 @@
+groups: all
+template: ../templates/special

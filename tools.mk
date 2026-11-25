@@ -48,6 +48,7 @@ run_benchmarks:
 .PHONY: run_tests
 run_tests:
 	$(FZ) -jvm -JLibraries="wolfssl sodium" -modules=$(MODULES) -sourceDirs=src,tests tests
+	cd tests/directory_redirect && $(FZ) -jvm -JLibraries="wolfssl sodium" -modules=$(MODULES) -sourceDirs=../../src,.. directory_redirect_tests
 
 .PHONY: flamegraph_benchmarks
 flamegraph_benchmarks:
