@@ -126,38 +126,80 @@ module content is
   module type.is_known_preformatted_file (file_name String) bool =>
     [".c", ".fz", ".fuzion", ".sh", ".txt", ".ebnf", ".g4" ] ∃ file_name.ends_with
 
-  # Get the data path to the contents of the given simple URL path after it had
+  # Find a page or directory, preferring an existing page file.
+  # Used for both ordinary pages and <browse> directories.
+  # Permission to access the given simple URL path must have been checked
+  # before calling this feature; it does not perform access checks itself.
+  #
+  module type.find_data_path_unsafe (pages io.path, simple_path String) option io.path =>
+    path := encodings.percent.decode_as_str_tolerant simple_path
+              .or_panic
+              .replace " " "+"
+    file :=
+      if path.ends_with "/"
+        path + "index.html"
+      else if path.ends_with ".html" || is_known_preformatted_file path
+        path
+      else
+        path + ".html"
+
+    page := pages.resolve (file_path file)
+    directory := pages.resolve (file_path path)
+    if io.file.Stat.env
+         .stats page
+         .bind (.is_regular)
+         .or_default false
+      page
+    else if !(path.ends_with "/" || path.ends_with ".html" || is_known_preformatted_file path)
+      if io.file.Stat.env
+           .stats directory
+           .bind (.is_dir)
+           .or_default false
+        directory
+      else
+        nil
+    else
+      nil
+
+
+  # Resolve a page or directory for the given simple URL path after it had
   # been checked that we have permission to access it.
   #
-  module type.get_data_path_unsafe (u option user, simple_path String) option io.path =>
+  module type.resolve_data_path_unsafe (u option user, simple_path String) option io.path =>
     pages := pages_dir simple_path
-    file :=
-      if simple_path.ends_with ".html" || is_known_preformatted_file simple_path
-        simple_path
-      else
-        simple_path + ".html"
-
-    r := pages.resolve (file_path file)
-    decoded := encodings.percent.decode_as_str_tolerant file
-                .or_panic
-                .replace " " "+"
-                .replace "/.html" "/index.html"
-    r_decoded := pages.resolve (file_path decoded)
-    if !(io.file.exists r)
-      # might be docs file?
-      if !(io.file.exists r_decoded)
-        i := index_file pages
-
-        match parse_browse_tag i
-          m container.Map =>
-            match get_dir_from_browse u i m
-              dir String => pages.resolve dir .resolve (file_path file)
-              nil => nil
-          nil => nil
-      else
-        r_decoded
+    browse_path =>
+      i := index_file pages
+      match parse_browse_tag i
+        m container.Map =>
+          match get_dir_from_browse u i m
+            dir String => find_data_path_unsafe (pages.resolve dir) simple_path
+            nil => nil
+        nil => nil
+    paths := [find_data_path_unsafe pages simple_path, browse_path].flat_map (p->p)
+    # Page files in either location take precedence over directories.
+    for
+      p in paths
+    until io.file.Stat.env
+            .stats p
+            .bind (.is_regular)
+            .or_default false
+      p
     else
-      r
+      paths.first
+
+
+  # Get a page file after permission to access it has been checked.
+  # Directories are handled by HTTP redirects, not read as page content.
+  #
+  module type.get_data_path_unsafe (u option user, simple_path String) option io.path =>
+    (resolve_data_path_unsafe u simple_path).bind io.path p->
+      if io.file.Stat.env
+           .stats p
+           .bind (.is_regular)
+           .or_default false
+        p
+      else
+        nil
 
 
   # Whether an accessible content URL needs a trailing-slash redirect.
@@ -174,35 +216,13 @@ module content is
         _ identifier => false
         forbidden => false
         missing =>
-          file_exists := (get_data_path_unsafe u simple_path)
-            .bind bool file->
+          (resolve_data_path_unsafe u simple_path)
+            .bind bool resolved->
               io.file.Stat.env
-                .stats file
-                .bind (.is_regular)
-                .or_default false
-            .or_default false
-          if file_exists
-            false
-          else
-            pages := pages_dir simple_path
-            decoded := encodings.percent.decode_as_str_tolerant simple_path
-                         .or_panic
-                         .replace " " "+"
-            is_directory (root io.path) bool =>
-              io.file.Stat.env
-                .stats (root.resolve (file_path decoded))
+                .stats resolved
                 .bind (.is_dir)
                 .or_default false
-            if is_directory pages
-              true
-            else
-              i := index_file pages
-              match parse_browse_tag i
-                m container.Map =>
-                  match get_dir_from_browse u i m
-                    dir String => is_directory (pages.resolve dir)
-                    nil => false
-                nil => false
+            .or_default false
 
 
   type.path_from_access (simple_path, attribute, default String) io.path =>
