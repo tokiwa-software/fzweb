@@ -19,8 +19,23 @@ tests =>
 
 
   test_definitions =>
+    pages := io.path.of "tests/data/pages"
+    resolve (path String) String =>
+      (content.find_data_path_unsafe pages path).bind String p->p.as_string
+        .or_default "<missing>"
+
     [
-      Test "font/woff2" (mime_types.get_mime_type "woff2")
+      Test "font/woff2" (mime_types.get_mime_type "woff2"),
+      Test "tests/data/pages/base" (resolve "base"),
+      Test "tests/data/pages/base/index.html" (resolve "base/"),
+      Test "tests/data/pages/base/index.html" (resolve "base/index.html"),
+      Test "tests/data/pages/page.html" (resolve "page"),
+      Test "tests/data/pages/page.html" (resolve "page.html"),
+      Test "tests/data/pages/page/index.html" (resolve "page/"),
+      Test "tests/data/pages/source.fz" (resolve "source.fz"),
+      Test "tests/data/pages/base" (resolve "%62ase"),
+      Test "<missing>" (resolve "missing"),
+      Test "tests/data/pages/empty" (resolve "empty")
     ]
 
 
