@@ -160,6 +160,51 @@ module content is
       r
 
 
+  # Whether an accessible content URL needs a trailing-slash redirect.
+  #
+  module type.needs_directory_redirect (u option user, path String) bool =>
+    simple_path := path.substring 1
+    p := io.path.of simple_path
+    explicit_file := path.ends_with "/" || path.ends_with ".html" || is_known_preformatted_file path
+    invalid_path := p.is_absolute || !(content_dir.resolve p).starts_with content_dir
+    if explicit_file || invalid_path || !(access_permitted u simple_path)
+      false
+    else
+      match template simple_path
+        _ identifier => false
+        forbidden => false
+        missing =>
+          file_exists := (get_data_path_unsafe u simple_path)
+            .bind bool file->
+              io.file.Stat.env
+                .stats file
+                .bind (.is_regular)
+                .or_default false
+            .or_default false
+          if file_exists
+            false
+          else
+            pages := pages_dir simple_path
+            decoded := encodings.percent.decode_as_str_tolerant simple_path
+                         .or_panic
+                         .replace " " "+"
+            is_directory (root io.path) bool =>
+              io.file.Stat.env
+                .stats (root.resolve (file_path decoded))
+                .bind (.is_dir)
+                .or_default false
+            if is_directory pages
+              true
+            else
+              i := index_file pages
+              match parse_browse_tag i
+                m container.Map =>
+                  match get_dir_from_browse u i m
+                    dir String => is_directory (pages.resolve dir)
+                    nil => false
+                nil => false
+
+
   type.path_from_access (simple_path, attribute, default String) io.path =>
     val := access_attr simple_path attribute default
     bd := base_dir simple_path

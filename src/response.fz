@@ -18,6 +18,8 @@ module response (returncode i64,
       "OK"
     else if returncode = 302
       "Found"
+    else if returncode = 308
+      "Permanent Redirect"
     else if returncode = 403
       "Forbidden"
     else if returncode = 404
