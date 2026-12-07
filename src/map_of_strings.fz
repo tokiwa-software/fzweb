@@ -7,5 +7,4 @@
 # -----------------------------------------------------------------------
 
 module map_of_strings(seq Sequence (tuple String String)) =>
-  (lock_free.Map String String).from_entries seq
-
+  lock_free lock_free_am .Map String String .from_entries seq

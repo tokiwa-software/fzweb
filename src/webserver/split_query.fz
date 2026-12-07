@@ -9,7 +9,7 @@
 # decode the url in the query and add (k,v) to the query_pairs map
 #
 module type.split_query(query String) container.Map String String =>
-  query_pairs := (lock_free.Map String String).empty
+  query_pairs := (lock_free lock_free_am .Map String String).empty
   pairs := query.split "&"
   for pair in pairs do
     ix := pair.find "="

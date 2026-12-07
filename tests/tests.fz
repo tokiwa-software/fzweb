@@ -25,8 +25,9 @@ tests =>
 
 
 
-  results := test_definitions
-    .map_to_array (.call)
+  results := lock_free_am ! ()->
+    test_definitions
+      .map_to_array (.call)
 
 
   ok, failed := results

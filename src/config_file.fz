@@ -51,7 +51,7 @@ module config_file (values container.Mutable_Map String String, p io.path) is
   # empty config is created
   #
   module type.open (p io.path) config_file =>
-    m := (lock_free.Map String String).empty
+    m := lock_free lock_free_am .Map String String .empty
 
     read_file_as_string p
       # ignore any errors here.

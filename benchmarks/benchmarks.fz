@@ -53,7 +53,8 @@ benchmarks =>
   ]
 
   global_fetch_am
-    .and unit _ session_connection_bm
+    .and unit _ lock_free_am
+    .and session_connection_bm
     .and session_history_bm
     .and session_last_accessed_bm
     .and session_login_bm
