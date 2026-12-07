@@ -12,7 +12,7 @@ module global(init_background_tasks bool) : effect is
 
   max_open_sessions => 1E3
   eviction_count => 1E2
-  sessions := lock_free.Map String Session .empty
+  sessions := lock_free lock_free_am .Map String Session .empty
 
 
   # store a session
@@ -35,7 +35,10 @@ module global(init_background_tasks bool) : effect is
   module blocklists := Blocklists
 
   max_cached_files => 25
-  files := lock_free.Sieve_Cache io.path (outcome String) (lock_free.Map io.path (lock_free.Node io.path (outcome String))) max_cached_files
+  files := lock_free lock_free_am .Sieve_Cache
+    io.path (outcome String)
+    ((lock_free lock_free_am).Map io.path ((lock_free lock_free_am).Node io.path (outcome String)))
+    max_cached_files
 
   module read_file_as_string(p io.path) =>
     files.access p ()->

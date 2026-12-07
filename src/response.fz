@@ -63,4 +63,4 @@ module response (returncode i64,
   # no data and no attributes
   #
   module type.new(returncode i64) response =>
-    response returncode (lock_free.Map String String).empty [] nil
+    response returncode (lock_free lock_free_am .Map String String).empty [] nil
