@@ -1,0 +1,51 @@
+# Regression tests run from tests/directory_redirect using isolated content.
+#
+directory_redirect_tests =>
+  Test (path String, expected bool) bool =>
+    actual := content.needs_directory_redirect nil path
+    if actual != expected
+      say "Unexpected redirect decision for $path: $actual, expected $expected"
+    actual = expected
+
+  results := [
+    Test "/docs/base" true,
+    Test "/docs/base/" false,
+    Test "/docs/base/index.html" false,
+    Test "/docs/missing" false,
+    Test "/docs/mixed" false,
+    Test "/page" false,
+    Test "/base" true,
+    Test "/empty" true,
+    Test "/private/base" false,
+    Test "/special" false,
+    Test "/source.fz" false,
+    Test "/explicit.html" false,
+    Test "/../outside" false
+  ]
+  failed := (results.filter (r->!r)).count
+  say "Of $(results.count) redirect tests, $failed failed."
+
+  global_fetch_am
+    .and unit _ session_connection_bm
+    .and session_history_bm
+    .and session_last_accessed_bm
+    .and session_login_bm
+    .call ()->
+      (global false) ! ()->
+        request (path, query String) String =>
+          r := webserver.route_request path http.get (net.ip_address (u128 0 0)) (container.ps_map String String).empty query
+          String.from (r.bytes mutate)
+
+        redirect := request "/docs/%62ase" "q=a%20b&x=1"
+        page := request "/page" ""
+        directory_index := request "/docs/base/" ""
+        http_ok := (
+          (redirect.starts_with "HTTP/1.1 308 ") &&
+          (redirect.find "Location: /docs/%62ase/?q=a%20b&x=1").ok &&
+          (page.starts_with "HTTP/1.1 200 ") &&
+          (directory_index.starts_with "HTTP/1.1 200 "))
+        if !http_ok
+          say "Unexpected HTTP responses:\n$redirect\n$page\n$directory_index"
+        else
+          say "HTTP redirect, file precedence, and directory index checks passed."
+        Exit.env.exit (if failed > 0 || !http_ok then 1 else 0)

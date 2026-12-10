@@ -115,7 +115,7 @@ robots_txt =>
 
 # send page/file that was accessed
 #
-get_file_response(s Session, form_data container.Map String String, raw_path String) =>
+get_file_response(s Session, form_data container.Map String String, raw_path, query String) =>
   perform_direct_login s form_data
   path := encodings
     .percent
@@ -128,7 +128,12 @@ get_file_response(s Session, form_data container.Map String String, raw_path Str
     missing =>
       s.log "*** error: requested file $(path) does not exist"
       response.new 404
-    i identifier => i.response s
+    i identifier =>
+      if content.needs_directory_redirect s.get_user path
+        location := raw_path + "/" + (if query = "" then "" else "?" + query)
+        response.new 308 (map_of_strings [("Location", location)])
+      else
+        i.response s
 
 
 # routes a given request to the code that handles it,
@@ -182,7 +187,7 @@ module route_request (raw_path0 String, cmd http.request_method, client net.ip_a
   else if raw_path = "/api/benchmark/logs"
     send_nyi
   else
-    get_file_response s form_data raw_path
+    get_file_response s form_data raw_path query
 
 
 # perform a login alongside an ordinary request
