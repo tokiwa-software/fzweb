@@ -44,16 +44,57 @@ module identifier (module file_to_send option io.path,
       nil => error "no file to send"
 
 
-  # get response
+  # Only generated, content-addressed search bundles are safe to cache forever.
+  # Never apply public caching to session-bearing HTML or arbitrary static paths.
+  #
+  module versioned_search bool =>
+    names := file_to_send.or_panic.names
+    n := names.count
+    if is_html_template || n < 3
+      false
+    else
+      dir := names[n-3]
+      hash := names[n-2]
+      file := names[n-1]
+      dir = "docs-search" &&
+        hash.byte_count = 64 &&
+        (file = "search-index.json" || file = "search-index.json.gz" || file = "search.js" ||
+         file = "search-core.js" || file = "fuzzysort.js" || file = "fuzzysort.LICENSE") &&
+        (for c in hash.codepoints
+         until !("0123456789abcdef".contains c.as_string)
+           false
+         else
+           true)
+
+
+  # This small deployment marker must stay fresh even while bundles are cached.
+  #
+  module current_search bool =>
+    names := file_to_send.or_panic.names
+    n := names.count
+    !is_html_template && n >= 2 && names[n-1] = "current.txt" &&
+      names[n-2] = "docs-search"
+
+
+  # The explicit .json.gz URL always represents gzip-encoded JSON. Browsers
+  # decode it transparently; separate URLs need no negotiation or Vary header.
   #
   module response (s Session) response =>
+    versioned := versioned_search
+    compressed := versioned && file_to_send.or_panic.suffix = "gz"
     match get_bytes s
       b Sequence u8 =>
         suffix := file_to_send.or_panic.suffix
         attributes := map_of_strings [
           ("Content-Length", b.count.as_string),
-          ("Content-Type", mime_types.get_mime_type suffix)
+          ("Content-Type", compressed ? "application/json" : mime_types.get_mime_type suffix)
         ]
+        if versioned
+          attributes.put "Cache-Control" "public, max-age=31536000, immutable"
+        if current_search
+          attributes.put "Cache-Control" "no-store"
+        if compressed
+          attributes.put "Content-Encoding" "gzip"
         response.new 200 attributes b
       nil =>
         data :=
